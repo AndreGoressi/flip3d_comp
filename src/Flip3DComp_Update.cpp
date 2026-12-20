@@ -710,8 +710,28 @@ void Flip3DComp::Update(float dtSeconds)
     if (m_dcompDevice)
         m_dcompDevice->Commit();
 
+    if (IsExiting())
+    {
+        const auto now = std::chrono::steady_clock::now();
+        if (m_exitWatchdogStart == std::chrono::steady_clock::time_point{})
+            m_exitWatchdogStart = now;
+
+        const bool selectedGone = m_state == ViewState::ExitRepeatedRotate
+            && (m_cards.empty() || !m_selectedHwnd || FindCardIndex(m_selectedHwnd) < 0);
+
+        const bool timedOut =
+            std::chrono::duration<float>(now - m_exitWatchdogStart).count() > 1.0f;
+
+        if (selectedGone || timedOut)
+        {
+            DestroyWindow(m_hwnd);
+        }
+    }
+
     if (m_state == ViewState::Exit && !m_animEnter.IsActive())
+    {
         DestroyWindow(m_hwnd);
+    }
 
     if (m_state == ViewState::ExitRepeatedRotate
         && !m_animEnter.IsActive()
