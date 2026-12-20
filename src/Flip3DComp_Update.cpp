@@ -725,12 +725,14 @@ void Flip3DComp::Update(float dtSeconds)
         if (selectedGone || timedOut)
         {
             DestroyWindow(m_hwnd);
+            return;
         }
     }
 
     if (m_state == ViewState::Exit && !m_animEnter.IsActive())
     {
         DestroyWindow(m_hwnd);
+        return;
     }
 
     if (m_state == ViewState::ExitRepeatedRotate
