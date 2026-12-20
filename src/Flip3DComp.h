@@ -292,6 +292,10 @@ private:
     // ---- Cards & view state ----
     std::vector<CardModel>  m_cards;
     ViewState               m_state         = ViewState::Inactive;
+    //
+    std::chrono::steady_clock::time_point m_exitWatchdogStart{};
+    bool IsExiting() const { return m_state == ViewState::Exit || m_state == ViewState::ExitRepeatedRotate; }
+    //
     Timeline                m_animEnter;
 
     // ---- Smooth carousel scroll ----
