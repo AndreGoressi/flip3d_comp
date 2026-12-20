@@ -118,6 +118,7 @@ void Flip3DComp::SelectWindow(HWND hwndTarget)
 
     m_selectedHwnd = hwndTarget;
     m_lastPaintOrder.clear();
+    SetPeekLivePreview(false);
 
     FreezeCarouselVisuals();
     BeginExitView();
