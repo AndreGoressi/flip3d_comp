@@ -155,6 +155,7 @@ int Flip3DComp::Run()
             break;
 
         if (!m_minimized || IsExiting())
+        {
             auto now = std::chrono::steady_clock::now();
             float dt = std::chrono::duration<float>(now - m_prevFrame).count();
             m_prevFrame = now;
@@ -169,7 +170,6 @@ int Flip3DComp::Run()
     UnloadUndocApi();
     return (int)msg.wParam;
 }
-
 // ============================================================================
 // Flip3DComp::WndProc — window procedure
 // ============================================================================
