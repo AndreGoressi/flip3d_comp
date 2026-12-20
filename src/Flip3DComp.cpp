@@ -136,20 +136,25 @@ bool Flip3DComp::SetTopmostAsync(HWND hwnd, bool topmost)
 int Flip3DComp::Run()
 {
     MSG msg = {};
+    bool quit = false;
 
-    while (msg.message != WM_QUIT)
+    while (!quit)
     {
         while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE))
         {
+            if (msg.message == WM_QUIT)
+            {
+                quit = true;
+                break;
+            }
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
 
-        if (msg.message == WM_QUIT)
+        if (quit)
             break;
 
-        if (!m_minimized)
-        {
+        if (!m_minimized || IsExiting())
             auto now = std::chrono::steady_clock::now();
             float dt = std::chrono::duration<float>(now - m_prevFrame).count();
             m_prevFrame = now;
@@ -197,6 +202,8 @@ LRESULT Flip3DComp::HandleMessage(UINT msg, WPARAM wParam, LPARAM lParam)
         if (wParam == SIZE_MINIMIZED)
         {
             m_minimized = true;
+            if (!IsExiting())
+                ExitView();
             return 0;
         }
         m_minimized = false;
@@ -278,6 +285,7 @@ LRESULT Flip3DComp::HandleMessage(UINT msg, WPARAM wParam, LPARAM lParam)
 
     case WM_DESTROY:
         //
+        SetPeekLivePreview(false);
         ShutdownAccessibility();
         LeaveFlip3DWindowMode();
         PostQuitMessage(0);
