@@ -302,6 +302,7 @@ private:
     float                   m_scrollPos     = 0.0f;
     float                   m_scrollTarget  = 0.0f;
     float                   m_wrapScrollAdjustThisFrame = 0.0f;
+    float                   m_frameDt                   = 0.0f;
 
     // Frozen browse scroll at exit start; held constant during ExitRepeatedRotate
     float                   m_exitScrollSnapshot    = 0.0f;
