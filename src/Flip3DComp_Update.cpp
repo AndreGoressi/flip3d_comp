@@ -122,6 +122,7 @@ void Flip3DComp::BeginEnteringBackWrap(CardModel& card, int listIndex)
 {
     card.m_wrapPhase             = CarouselWrapPhase::EnteringBack;
     card.m_wrapFadeStartListSlot = CardListSlot(listIndex);
+    card.m_wrapFadeElapsed       = 0.0f;
     card.m_displaySlot           = CarouselEdgeSpan();
     card.m_displaySlotValid      = true;
 }
@@ -141,7 +142,12 @@ void Flip3DComp::StepEnteringBackWrap(CardModel& card, int listIndex)
     }
 
     const float scrolled = card.m_wrapFadeStartListSlot - listSlot;
-    const float t        = std::clamp(scrolled / fadeRange, 0.0f, 1.0f);
+    
+    const float tScroll  = std::clamp(scrolled / fadeRange, 0.0f, 1.0f);
+    constexpr float kWrapFadeSec = 0.25f;
+    const float tTime    = std::clamp(card.m_wrapFadeElapsed / kWrapFadeSec, 0.0f, 1.0f);
+    const float t        = std::max(tScroll, tTime);
+    
     card.m_displaySlot   = listSlot + fadeRange * (1.0f - t);
 
     if (t >= 1.0f - kWrapSettleEpsilon)
@@ -171,7 +177,7 @@ void Flip3DComp::SettleWrapDisplaySlots()
             break;
 
         case CarouselWrapPhase::ExitingFront:
-            if (c.m_displaySlot <= -1.0f)
+            if (c.m_displaySlot <= -1.0f + kWrapSettleEpsilon)
                 BeginEnteringBackWrap(c, k);
             break;
 
@@ -230,7 +236,7 @@ void Flip3DComp::AdvanceWrapDisplaySlots(float deltaScrollPos)
         {
         case CarouselWrapPhase::ExitingFront:
             c.m_displaySlot -= deltaScrollPos;
-            if (c.m_displaySlot <= -1.0f)
+            if (c.m_displaySlot <= -1.0f + kWrapSettleEpsilon)
                 BeginEnteringBackWrap(c, k);
             break;
 
@@ -506,8 +512,14 @@ void Flip3DComp::StepCarouselScroll(float dtSeconds, bool notifyFrontChange)
     const float prevScroll = m_scrollPos;
     const float a = 1.0f - std::exp(-dtSeconds / std::max(kScrollSmoothTimeSec, 1e-4f));
     m_scrollPos += (m_scrollTarget - m_scrollPos) * a;
+    
     const float smoothDelta = m_scrollPos - prevScroll;
+    m_frameDt = dtSeconds;
+    for (auto& card : m_cards)
+        if (card.m_wrapPhase == CarouselWrapPhase::EnteringBack)
+            card.m_wrapFadeElapsed += dtSeconds;
     WrapCarouselScroll();
+    
     AdvanceWrapDisplaySlots(smoothDelta);
 
     SettleWrapDisplaySlots();
