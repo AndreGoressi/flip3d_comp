@@ -142,10 +142,8 @@ void Flip3DComp::StepEnteringBackWrap(CardModel& card, int listIndex)
     }
 
     const float scrolled = card.m_wrapFadeStartListSlot - listSlot;
-    
     const float tScroll  = std::clamp(scrolled / fadeRange, 0.0f, 1.0f);
-    constexpr float kWrapFadeSec = 0.0f;
-    const float tTime    = std::clamp(card.m_wrapFadeElapsed / kWrapFadeSec, 0.0f, 1.0f);
+    const float tTime    = std::clamp(card.m_wrapFadeElapsed / kRotateListDurationSec, 0.0f, 1.0f);
     const float t        = std::max(tScroll, tTime);
     
     card.m_displaySlot   = listSlot + fadeRange * (1.0f - t);
