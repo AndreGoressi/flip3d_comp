@@ -63,6 +63,7 @@ struct CardModel
     bool                m_displaySlotValid = false;
     CarouselWrapPhase   m_wrapPhase     = CarouselWrapPhase::None;
     float               m_wrapFadeStartListSlot = 0.0f; // list slot when EnteringBack began
+    float               m_wrapFadeElapsed       = 0.0f; // seconds since EnteringBack began
 
     float m_destX = 0.0f;
     float m_destY = 0.0f;
