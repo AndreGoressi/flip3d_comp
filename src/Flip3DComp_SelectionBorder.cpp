@@ -80,9 +80,9 @@ HRESULT Flip3DComp::CreateSelectionBorder(CardModel& card) {
     if (FAILED(hr)) return hr;
     visual->SetOffsetX((float)-kPad);
     visual->SetOffsetY((float)-kPad);
-    visual->SetVisible(FALSE);
     hr = visual.As(&card.m_selectionBorderVisual);
     if (FAILED(hr)) return hr;
+    card.m_selectionBorderVisual->SetVisible(FALSE);
     return card.m_containerVisual->AddVisual(card.m_selectionBorderVisual.Get(), TRUE, nullptr);
 }
 
