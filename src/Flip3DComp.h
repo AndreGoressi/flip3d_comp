@@ -322,6 +322,7 @@ private:
     std::vector<HWND>       m_lastPaintOrder;
     HWND                    m_hitHwnd        = nullptr;
     bool m_mouseTracking = false;
+    bool m_borderKeyboardMode = true;
 
     // ---- Accessibility ----
     IAccessible*            m_pAccessible    = nullptr;

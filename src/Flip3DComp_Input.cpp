@@ -61,6 +61,7 @@ bool Flip3DComp::OnKey(bool down, UINT vkCode, LPARAM lParam)
         return true;
 
     case VK_TAB:
+          m_borderKeyboardMode = true;
     {
         const int direction = (GetAsyncKeyState(VK_SHIFT) & 0x8000) ? -1 : 1;
         RotateBy(direction);
@@ -68,22 +69,27 @@ bool Flip3DComp::OnKey(bool down, UINT vkCode, LPARAM lParam)
     }
 
     case VK_UP:
+          m_borderKeyboardMode = true;
         RotateBy(-1);
         return true;
 
     case VK_DOWN:
+          m_borderKeyboardMode = true;
         RotateBy(1);
         return true;
 
     case VK_LEFT:
+          m_borderKeyboardMode = true;
         RotateBy(m_rtl ? 1 : -1);
         return true;
 
     case VK_RIGHT:
+          m_borderKeyboardMode = true;
         RotateBy(m_rtl ? -1 : 1);
         return true;
 
     case VK_HOME:
+          m_borderKeyboardMode = true;
         RotateToWindow(m_originalFrontHwnd);
         return true;
 

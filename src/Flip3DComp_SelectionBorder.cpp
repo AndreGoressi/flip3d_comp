@@ -37,7 +37,7 @@ HRESULT Flip3DComp::CreateSelectionBorder(CardModel& card) {
     const RGB accent = AccentLight();
     const float cx = tw * 0.5f, cy = th * 0.5f;
     // Slightly separated from the window: dark inside, dark-blue body, bright outer rim.
-    const float outerHalfW = w*0.5f + 11.0f, outerHalfH = h*0.5f + 11.0f;
+    const float outerHalfW = w*0.5f + 8.5f, outerHalfH = h*0.5f + 8.5f;
     const float outerRadius = 12.0f;
     for (int y=0; y<th; ++y) for (int x=0; x<tw; ++x) {
         const float px = x+0.5f, py = y+0.5f;
@@ -104,10 +104,31 @@ HRESULT Flip3DComp::CreateSelectionBorder(CardModel& card) {
 }
 
 void Flip3DComp::UpdateSelectionBorder() {
+    // Rebuild the cached color textures when the DWM accent color changes.
+    // This also works when settings change while Flip3D remains open.
+    static bool haveLastColor = false;
+    static DWORD lastColor = 0;
+    DWORD currentColor = 0;
+    BOOL opaque = FALSE;
+    if (SUCCEEDED(DwmGetColorizationColor(&currentColor, &opaque))) {
+        if (haveLastColor && currentColor != lastColor) {
+            for (auto& card : m_cards) {
+                if (!card.m_containerVisual) continue;
+                if (card.m_selectionBorderVisual) {
+                    card.m_containerVisual->RemoveVisual(card.m_selectionBorderVisual.Get());
+                    card.m_selectionBorderVisual.Reset();
+                    card.m_selectionBorderTexture.Reset();
+                }
+                CreateSelectionBorder(card);
+            }
+        }
+        haveLastColor = true;
+        lastColor = currentColor;
+    }
+
     HWND keyboardHwnd = nullptr;
     HWND hoverHwnd = nullptr;
     if (m_state == ViewState::Interactive) {
-        // The keyboard selection follows the frontmost carousel slot.
         float nearest = 1e10f;
         for (int i = 0; i < (int)m_cards.size(); ++i) {
             const float slot = GetCardDisplaySlot(i);
@@ -118,20 +139,13 @@ void Flip3DComp::UpdateSelectionBorder() {
                 keyboardHwnd = m_cards[(size_t)i].m_hwnd;
             }
         }
-        // Recalculate hover every frame, even when the pointer is stationary
-        // while cards move beneath it during keyboard navigation.
-        POINT cursor = {};
-        if (GetCursorPos(&cursor) && ScreenToClient(m_hwnd, &cursor)) {
-            RECT client = {};
-            if (GetClientRect(m_hwnd, &client) && PtInRect(&client, cursor))
-                hoverHwnd = HitTest3DScene(cursor.x, cursor.y);
-        }
-        m_hitHwnd = hoverHwnd;
+        // Hover is updated only by WM_MOUSEMOVE. TAB does not re-enable hover
+        // merely because the pointer is stationary over another moving card.
+        hoverHwnd = (FindCardIndex(m_hitHwnd) >= 0) ? m_hitHwnd : nullptr;
     }
-    // Both cards can be highlighted simultaneously. Same card => one border.
+    // Exactly ONE border. Last input type wins, with sensible fallback.
+    HWND active = m_borderKeyboardMode ? keyboardHwnd : (hoverHwnd ? hoverHwnd : keyboardHwnd);
     for (auto& card : m_cards)
         if (card.m_selectionBorderVisual)
-            card.m_selectionBorderVisual->SetVisible(
-                (card.m_hwnd == keyboardHwnd || card.m_hwnd == hoverHwnd) && card.m_hwnd
-                    ? TRUE : FALSE);
+            card.m_selectionBorderVisual->SetVisible(active && card.m_hwnd == active ? TRUE : FALSE);
 }

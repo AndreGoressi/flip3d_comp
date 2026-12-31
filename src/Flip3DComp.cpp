@@ -227,6 +227,7 @@ LRESULT Flip3DComp::HandleMessage(UINT msg, WPARAM wParam, LPARAM lParam)
         return 0;
 
     case WM_MOUSEMOVE:
+          m_borderKeyboardMode = false;
           if (!m_mouseTracking) { TRACKMOUSEEVENT tme = { sizeof(tme), TME_LEAVE, m_hwnd, 0 }; TrackMouseEvent(&tme); m_mouseTracking = true; }
         m_hitHwnd = HitTest3DScene(
             (LONG)(short)LOWORD(lParam),
