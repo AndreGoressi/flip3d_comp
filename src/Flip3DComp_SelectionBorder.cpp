@@ -1,0 +1,106 @@
+#include "Flip3DComp.h"
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <vector>
+
+namespace {
+constexpr int kPad = 12;
+struct RGB { unsigned char r,g,b; };
+RGB AccentLight() {
+    // Windows AccentPalette stores BGRA entries, first entry is the lightest shade.
+    HKEY key = nullptr;
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Accent", 0, KEY_READ, &key) == ERROR_SUCCESS) {
+        BYTE palette[64] = {};
+        DWORD cb = sizeof(palette), type = 0;
+        LONG result = RegQueryValueExW(key, L"AccentPalette", nullptr, &type, palette, &cb);
+        RegCloseKey(key);
+        if (result == ERROR_SUCCESS && type == REG_BINARY && cb >= 4)
+            return { palette[2], palette[1], palette[0] };
+    }
+    DWORD color = 0; BOOL opaque = FALSE;
+    if (SUCCEEDED(DwmGetColorizationColor(&color, &opaque))) {
+        auto lighten = [](BYTE c) -> BYTE { return (BYTE)(c + (255 - c) * 0.42f); };
+        return { lighten((BYTE)(color >> 16)), lighten((BYTE)(color >> 8)), lighten((BYTE)color) };
+    }
+    return { 72, 190, 255 };
+}
+float roundedDistance(float x, float y, float cx, float cy, float halfW, float halfH, float radius) {
+    const float qx = std::fabs(x-cx) - halfW + radius;
+    const float qy = std::fabs(y-cy) - halfH + radius;
+    return std::sqrt(std::max(qx,0.f)*std::max(qx,0.f) + std::max(qy,0.f)*std::max(qy,0.f))
+         + std::min(std::max(qx,qy),0.f) - radius;
+}
+float coverage(float d) { return std::clamp(0.5f - d, 0.f, 1.f); }
+}
+
+HRESULT Flip3DComp::CreateSelectionBorder(CardModel& card) {
+    if (!m_d3dDevice || !m_dcompDevice || !card.m_containerVisual) return E_FAIL;
+    const int w = card.m_srcWidth, h = card.m_srcHeight;
+    if (w < 1 || h < 1 || w > 8192 || h > 8192) return E_INVALIDARG;
+    const int tw = w + 2*kPad, th = h + 2*kPad;
+    std::vector<uint32_t> pixels((size_t)tw * th, 0);
+    const RGB accent = AccentLight();
+    const float cx = tw * 0.5f, cy = th * 0.5f;
+    // Slightly separated from the window: dark inside, dark-blue body, bright outer rim.
+    const float outerHalfW = w*0.5f + 7.0f, outerHalfH = h*0.5f + 7.0f;
+    const float outerRadius = 12.0f;
+    for (int y=0; y<th; ++y) for (int x=0; x<tw; ++x) {
+        const float px = x+0.5f, py = y+0.5f;
+        const float d = roundedDistance(px,py,cx,cy,outerHalfW,outerHalfH,outerRadius);
+        const float outer = coverage(d);
+        const float rimInside = coverage(d + 2.5f);
+        const float innerInside = coverage(d + 5.2f);
+        const float hole = coverage(d + 6.5f);
+        const float bright = std::max(0.f, outer-rimInside);
+        const float body = std::max(0.f, rimInside-innerInside);
+        const float dark = std::max(0.f, innerInside-hole);
+        float alpha = std::clamp(bright+body+dark,0.f,1.f);
+        if (alpha <= 0.f) continue;
+        const float r = (accent.r*bright + accent.r*0.38f*body + 12.f*dark);
+        const float g = (accent.g*bright + accent.g*0.38f*body + 16.f*dark);
+        const float b = (accent.b*bright + accent.b*0.48f*body + 28.f*dark);
+        const auto chan = [](float v)->uint32_t { return (uint32_t)std::clamp(v,0.f,255.f); };
+        pixels[(size_t)y*tw+x] = (chan(alpha*255.f)<<24) | (chan(r)<<16) | (chan(g)<<8) | chan(b);
+    }
+    D3D11_TEXTURE2D_DESC desc = {};
+    desc.Width=tw; desc.Height=th; desc.MipLevels=1; desc.ArraySize=1;
+    desc.Format=DXGI_FORMAT_B8G8R8A8_UNORM; desc.SampleDesc.Count=1;
+    desc.Usage=D3D11_USAGE_DEFAULT; desc.BindFlags=D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET;
+    D3D11_SUBRESOURCE_DATA data = {}; data.pSysMem=pixels.data(); data.SysMemPitch=tw*4;
+    HRESULT hr = m_d3dDevice->CreateTexture2D(&desc,&data,&card.m_selectionBorderTexture);
+    if (FAILED(hr)) return hr;
+    ComPtr<IDXGISurface> surface;
+    hr = card.m_selectionBorderTexture.As(&surface);
+    if (FAILED(hr)) return hr;
+    ComPtr<IDCompositionVisual2> visual;
+    hr = m_dcompDevice->CreateVisual(&visual);
+    if (FAILED(hr)) return hr;
+    hr = visual->SetContent(surface.Get());
+    if (FAILED(hr)) return hr;
+    visual->SetOffsetX((float)-kPad);
+    visual->SetOffsetY((float)-kPad);
+    visual->SetVisible(FALSE);
+    hr = visual.As(&card.m_selectionBorderVisual);
+    if (FAILED(hr)) return hr;
+    return card.m_containerVisual->AddVisual(card.m_selectionBorderVisual.Get(), TRUE, nullptr);
+}
+
+void Flip3DComp::UpdateSelectionBorder() {
+    HWND active = nullptr;
+    if (m_state == ViewState::Interactive) {
+        if (m_hitHwnd && FindCardIndex(m_hitHwnd) >= 0) active = m_hitHwnd;
+        else {
+            float nearest = 1e10f;
+            for (int i=0;i<(int)m_cards.size();++i) {
+                float slot = GetCardDisplaySlot(i);
+                if (slot < -0.5f || slot >= (float)kMaxVisibleCards) continue;
+                float dist = std::fabs(slot);
+                if (dist < nearest) { nearest=dist; active=m_cards[(size_t)i].m_hwnd; }
+            }
+        }
+    }
+    for (auto& card : m_cards)
+        if (card.m_selectionBorderVisual)
+            card.m_selectionBorderVisual->SetVisible(card.m_hwnd == active ? TRUE : FALSE);
+}

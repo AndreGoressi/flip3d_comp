@@ -227,13 +227,18 @@ LRESULT Flip3DComp::HandleMessage(UINT msg, WPARAM wParam, LPARAM lParam)
         return 0;
 
     case WM_MOUSEMOVE:
+          if (!m_mouseTracking) { TRACKMOUSEEVENT tme = { sizeof(tme), TME_LEAVE, m_hwnd, 0 }; TrackMouseEvent(&tme); m_mouseTracking = true; }
         m_hitHwnd = HitTest3DScene(
             (LONG)(short)LOWORD(lParam),
             (LONG)(short)HIWORD(lParam));
         SetCursor(LoadCursorW(nullptr, m_hitHwnd ? IDC_HAND : IDC_ARROW));
         return 0;
 
-    case WM_SETCURSOR:
+    case WM_MOUSELEAVE:
+          m_mouseTracking = false;
+          m_hitHwnd = nullptr;
+          return 0;
+      case WM_SETCURSOR:
         SetCursor(LoadCursorW(nullptr, m_hitHwnd ? IDC_HAND : IDC_ARROW));
         return TRUE;
 

@@ -482,10 +482,11 @@ HRESULT Flip3DComp::CreateCardVisual(CardModel& card)
         clip->SetBottomLeftRadiusY(radius);
         clip->SetBottomRightRadiusX(radius);
         clip->SetBottomRightRadiusY(radius);
-        container->SetClip(clip.Get());
+        if (card.m_visual) card.m_visual->SetClip(clip.Get());
     }
     
-    hr = container.As(&card.m_containerVisual);    
+    hr = container.As(&card.m_containerVisual);
+    if (SUCCEEDED(hr)) CreateSelectionBorder(card);    
     hr = m_sceneVisual->AddVisual(container.Get(), TRUE, nullptr);
     if (FAILED(hr))
         return hr;
@@ -538,6 +539,8 @@ void Flip3DComp::RemoveCardAt(size_t index)
     }
 
     card.m_visual.Reset();
+    card.m_selectionBorderVisual.Reset();
+    card.m_selectionBorderTexture.Reset();
     card.m_containerVisual.Reset();
 
     m_cards.erase(m_cards.begin() + (ptrdiff_t)index);
@@ -592,6 +595,7 @@ void Flip3DComp::OnThumbnailSourceSizeChanged()
         const bool selectedRestore = card.m_hwnd == m_selectedHwnd;
         UpdateCardGeometry(card, m_monW, m_monH, selectedRestore);
         UpdateCardThumbnailDest(card);
+        if (card.m_selectionBorderVisual) { card.m_containerVisual->RemoveVisual(card.m_selectionBorderVisual.Get()); card.m_selectionBorderVisual.Reset(); card.m_selectionBorderTexture.Reset(); CreateSelectionBorder(card); }
         anyChange = true;
     }
     if (anyChange && m_dcompDevice)

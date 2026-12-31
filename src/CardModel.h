@@ -33,6 +33,8 @@ struct CardModel
     // ---- DirectComposition visuals ----
     ComPtr<IDCompositionVisual3> m_visual;          // thumbnail content visual (DWM)
     ComPtr<IDCompositionVisual3> m_containerVisual; // baked Model×Camera + opacity
+    ComPtr<IDCompositionVisual3> m_selectionBorderVisual;
+    ComPtr<ID3D11Texture2D> m_selectionBorderTexture;
 
     // ---- Geometry (monitor-world units) ----
     Vec2                m_targetSize   = {};        // 3D carousel size (thumb px + NormalizeWindowSize)

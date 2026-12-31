@@ -111,6 +111,8 @@ private:
     bool    AddCardForWindow(HWND hwnd);
     void    RemoveCardAt(size_t index);
     HRESULT CreateCardVisual(CardModel& card);
+    HRESULT CreateSelectionBorder(CardModel& card);
+    void UpdateSelectionBorder();
 
     // ========================================================================
     // Card building
@@ -319,6 +321,7 @@ private:
     HWND                    m_selectedHwnd   = nullptr;
     std::vector<HWND>       m_lastPaintOrder;
     HWND                    m_hitHwnd        = nullptr;
+    bool m_mouseTracking = false;
 
     // ---- Accessibility ----
     IAccessible*            m_pAccessible    = nullptr;

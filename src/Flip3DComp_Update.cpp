@@ -716,6 +716,7 @@ void Flip3DComp::Update(float dtSeconds)
     }
     UpdateCamera(enterProgress);
     UpdateCards(enterProgress);
+    UpdateSelectionBorder();
 
     if (m_dcompDevice)
         m_dcompDevice->Commit();
