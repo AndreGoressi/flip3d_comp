@@ -21,6 +21,7 @@ add_executable(Flip3DComp WIN32
     src/Flip3DAccessible.cpp
     src/Timeline.cpp
     src/PrepareForUIAccess.cpp
+    src/Flip3DComp_SelectionBorder.cpp
 )
 
 set_target_properties(Flip3DComp PROPERTIES
