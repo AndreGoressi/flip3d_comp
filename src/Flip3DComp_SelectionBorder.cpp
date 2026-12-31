@@ -70,13 +70,36 @@ HRESULT Flip3DComp::CreateSelectionBorder(CardModel& card) {
     D3D11_SUBRESOURCE_DATA data = {}; data.pSysMem=pixels.data(); data.SysMemPitch=tw*4;
     HRESULT hr = m_d3dDevice->CreateTexture2D(&desc,&data,&card.m_selectionBorderTexture);
     if (FAILED(hr)) return hr;
-    ComPtr<IDXGISurface> surface;
-    hr = card.m_selectionBorderTexture.As(&surface);
+    // A raw IDXGISurface is NOT valid SetContent input. Use a DComp surface.
+    ComPtr<IDCompositionSurface> compositionSurface;
+    hr = m_dcompDevice->CreateSurface(tw, th, DXGI_FORMAT_B8G8R8A8_UNORM,
+                                      DXGI_ALPHA_MODE_PREMULTIPLIED, &compositionSurface);
     if (FAILED(hr)) return hr;
+    ComPtr<IDXGISurface> drawSurface;
+    POINT drawOffset = {};
+    hr = compositionSurface->BeginDraw(nullptr, IID_PPV_ARGS(&drawSurface), &drawOffset);
+    if (FAILED(hr)) return hr;
+    ComPtr<ID3D11Texture2D> destination;
+    hr = drawSurface.As(&destination);
+    if (SUCCEEDED(hr)) {
+        ComPtr<ID3D11DeviceContext> context;
+        m_d3dDevice->GetImmediateContext(&context);
+        if (!context) hr = E_FAIL;
+        else {
+            D3D11_BOX src = { 0, 0, 0, (UINT)tw, (UINT)th, 1 };
+            context->CopySubresourceRegion(destination.Get(), 0,
+                (UINT)drawOffset.x, (UINT)drawOffset.y, 0,
+                card.m_selectionBorderTexture.Get(), 0, &src);
+        }
+    }
+    drawSurface.Reset();
+    HRESULT endHr = compositionSurface->EndDraw();
+    if (FAILED(hr)) return hr;
+    if (FAILED(endHr)) return endHr;
     ComPtr<IDCompositionVisual2> visual;
     hr = m_dcompDevice->CreateVisual(&visual);
     if (FAILED(hr)) return hr;
-    hr = visual->SetContent(surface.Get());
+    hr = visual->SetContent(compositionSurface.Get());
     if (FAILED(hr)) return hr;
     visual->SetOffsetX((float)-kPad);
     visual->SetOffsetY((float)-kPad);
