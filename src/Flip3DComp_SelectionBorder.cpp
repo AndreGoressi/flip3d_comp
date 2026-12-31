@@ -5,22 +5,16 @@
 #include <vector>
 
 namespace {
-constexpr int kPad = 12;
+constexpr int kPad = 18;
 struct RGB { unsigned char r,g,b; };
 RGB AccentLight() {
-    // Windows AccentPalette stores BGRA entries, first entry is the lightest shade.
-    HKEY key = nullptr;
-    if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Accent", 0, KEY_READ, &key) == ERROR_SUCCESS) {
-        BYTE palette[64] = {};
-        DWORD cb = sizeof(palette), type = 0;
-        LONG result = RegQueryValueExW(key, L"AccentPalette", nullptr, &type, palette, &cb);
-        RegCloseKey(key);
-        if (result == ERROR_SUCCESS && type == REG_BINARY && cb >= 4)
-            return { palette[2], palette[1], palette[0] };
-    }
+    // Use DWM's actual colorization color rather than AccentPalette[0],
+    // which is not guaranteed to represent the selected accent color.
     DWORD color = 0; BOOL opaque = FALSE;
     if (SUCCEEDED(DwmGetColorizationColor(&color, &opaque))) {
-        auto lighten = [](BYTE c) -> BYTE { return (BYTE)(c + (255 - c) * 0.42f); };
+        auto lighten = [](BYTE c) -> BYTE {
+            return (BYTE)std::clamp((float)c + (255.f - c) * 0.42f, 0.f, 255.f);
+        };
         return { lighten((BYTE)(color >> 16)), lighten((BYTE)(color >> 8)), lighten((BYTE)color) };
     }
     return { 72, 190, 255 };
@@ -43,7 +37,7 @@ HRESULT Flip3DComp::CreateSelectionBorder(CardModel& card) {
     const RGB accent = AccentLight();
     const float cx = tw * 0.5f, cy = th * 0.5f;
     // Slightly separated from the window: dark inside, dark-blue body, bright outer rim.
-    const float outerHalfW = w*0.5f + 7.0f, outerHalfH = h*0.5f + 7.0f;
+    const float outerHalfW = w*0.5f + 11.0f, outerHalfH = h*0.5f + 11.0f;
     const float outerRadius = 12.0f;
     for (int y=0; y<th; ++y) for (int x=0; x<tw; ++x) {
         const float px = x+0.5f, py = y+0.5f;
@@ -110,20 +104,34 @@ HRESULT Flip3DComp::CreateSelectionBorder(CardModel& card) {
 }
 
 void Flip3DComp::UpdateSelectionBorder() {
-    HWND active = nullptr;
+    HWND keyboardHwnd = nullptr;
+    HWND hoverHwnd = nullptr;
     if (m_state == ViewState::Interactive) {
-        if (m_hitHwnd && FindCardIndex(m_hitHwnd) >= 0) active = m_hitHwnd;
-        else {
-            float nearest = 1e10f;
-            for (int i=0;i<(int)m_cards.size();++i) {
-                float slot = GetCardDisplaySlot(i);
-                if (slot < -0.5f || slot >= (float)kMaxVisibleCards) continue;
-                float dist = std::fabs(slot);
-                if (dist < nearest) { nearest=dist; active=m_cards[(size_t)i].m_hwnd; }
+        // The keyboard selection follows the frontmost carousel slot.
+        float nearest = 1e10f;
+        for (int i = 0; i < (int)m_cards.size(); ++i) {
+            const float slot = GetCardDisplaySlot(i);
+            if (slot < -0.5f || slot >= (float)kMaxVisibleCards) continue;
+            const float dist = std::fabs(slot);
+            if (dist < nearest) {
+                nearest = dist;
+                keyboardHwnd = m_cards[(size_t)i].m_hwnd;
             }
         }
+        // Recalculate hover every frame, even when the pointer is stationary
+        // while cards move beneath it during keyboard navigation.
+        POINT cursor = {};
+        if (GetCursorPos(&cursor) && ScreenToClient(m_hwnd, &cursor)) {
+            RECT client = {};
+            if (GetClientRect(m_hwnd, &client) && PtInRect(&client, cursor))
+                hoverHwnd = HitTest3DScene(cursor.x, cursor.y);
+        }
+        m_hitHwnd = hoverHwnd;
     }
+    // Both cards can be highlighted simultaneously. Same card => one border.
     for (auto& card : m_cards)
         if (card.m_selectionBorderVisual)
-            card.m_selectionBorderVisual->SetVisible(card.m_hwnd == active ? TRUE : FALSE);
+            card.m_selectionBorderVisual->SetVisible(
+                (card.m_hwnd == keyboardHwnd || card.m_hwnd == hoverHwnd) && card.m_hwnd
+                    ? TRUE : FALSE);
 }
