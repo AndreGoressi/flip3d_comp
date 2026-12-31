@@ -37,7 +37,7 @@ HRESULT Flip3DComp::CreateSelectionBorder(CardModel& card) {
     const RGB accent = AccentLight();
     const float cx = tw * 0.5f, cy = th * 0.5f;
     // Slightly separated from the window: dark inside, dark-blue body, bright outer rim.
-    const float outerHalfW = w*0.5f + 8.5f, outerHalfH = h*0.5f + 8.5f;
+    const float outerHalfW = w*0.5f + 9.0f, outerHalfH = h*0.5f + 9.0f;
     const float outerRadius = 12.0f;
     for (int y=0; y<th; ++y) for (int x=0; x<tw; ++x) {
         const float px = x+0.5f, py = y+0.5f;
@@ -144,7 +144,7 @@ void Flip3DComp::UpdateSelectionBorder() {
         hoverHwnd = (FindCardIndex(m_hitHwnd) >= 0) ? m_hitHwnd : nullptr;
     }
     // Exactly ONE border. Last input type wins, with sensible fallback.
-    HWND active = m_borderKeyboardMode ? keyboardHwnd : (hoverHwnd ? hoverHwnd : keyboardHwnd);
+    HWND active = m_borderKeyboardMode ? keyboardHwnd : hoverHwnd;
     for (auto& card : m_cards)
         if (card.m_selectionBorderVisual)
             card.m_selectionBorderVisual->SetVisible(active && card.m_hwnd == active ? TRUE : FALSE);
