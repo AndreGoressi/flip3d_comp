@@ -17,26 +17,38 @@ bool SetAlwaysOnTopAsync(HWND hwnd, bool topmost)
     return ((exStyle & WS_EX_TOPMOST) != 0) == topmost;
 }
 
-int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int)
+int WINAPI wWinMain(
+    HINSTANCE hInstance,
+    HINSTANCE,
+    PWSTR,
+    int)
 {
-    CoInitializeEx(NULL, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+    CoInitializeEx(
+        nullptr,
+        COINIT_APARTMENTTHREADED |
+        COINIT_DISABLE_OLE1DDE
+    );
 
-    Flip3DComp main;
-    if (!main.Initialize(hInstance))
+    DWORD dwErr = PrepareForUIAccess();
+
+    if (dwErr != ERROR_SUCCESS)
     {
         CoUninitialize();
         return 1;
     }
 
-    DWORD dwErr = PrepareForUIAccess();
-    if (ERROR_SUCCESS != dwErr)
+    Flip3DComp main;
+
+    if (!main.Initialize(hInstance))
     {
-        //...
+        CoUninitialize();
+        return 1;
     }
     ShowWindow(main.WindowHandle(), SW_SHOW);
     SetAlwaysOnTopAsync(main.WindowHandle(), true);
     UpdateWindow(main.WindowHandle());
     int exitCode = main.Run();
+
     CoUninitialize();
     return exitCode;
 }
