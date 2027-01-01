@@ -29,26 +29,6 @@ int WINAPI wWinMain(
         COINIT_DISABLE_OLE1DDE
     );
 
-    DWORD dwErr = PrepareForUIAccess();
-
-    if (dwErr != ERROR_SUCCESS)
-    {
-        wchar_t message[128];
-    
-        swprintf_s(
-            message,
-            L"PrepareForUIAccess failed: %lu",
-            dwErr
-        );
-    
-        MessageBoxW(
-            nullptr,
-            message,
-            L"Flip3D UIAccess",
-            MB_OK | MB_ICONWARNING
-        );
-    }
-
     Flip3DComp main;
 
     if (!main.Initialize(hInstance))
@@ -56,6 +36,9 @@ int WINAPI wWinMain(
         CoUninitialize();
         return 1;
     }
+
+    const DWORD dwErr = PrepareForUIAccess();
+    (void)dwErr;
     ShowWindow(main.WindowHandle(), SW_SHOW);
     SetAlwaysOnTopAsync(main.WindowHandle(), true);
     UpdateWindow(main.WindowHandle());
