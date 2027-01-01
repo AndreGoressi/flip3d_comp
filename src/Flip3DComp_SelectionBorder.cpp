@@ -38,7 +38,7 @@ HRESULT Flip3DComp::CreateSelectionBorder(CardModel& card) {
     const float cx = tw * 0.5f, cy = th * 0.5f;
     // Slightly separated from the window: dark inside, dark-blue body, bright outer rim.
     const float outerHalfW = w*0.5f + 10.f, outerHalfH = h*0.5f + 10.f;
-    const float outerRadius = 12.0f;
+    const float outerRadius = 16.0f;
     for (int y=0; y<th; ++y) for (int x=0; x<tw; ++x) {
         const float px = x+0.5f, py = y+0.5f;
         const float d = roundedDistance(px,py,cx,cy,outerHalfW,outerHalfH,outerRadius);
