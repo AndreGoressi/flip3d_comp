@@ -29,7 +29,7 @@ using Microsoft::WRL::ComPtr;
 using Matrix4x4 = D2D_MATRIX_4X4_F;
 
 // Shared card clip corner radius in thumbnail-local pixels.
-constexpr float kCardCornerRadiusPx = 1.0f;
+constexpr float kCardCornerRadiusPx = 2.0f;
 // ============================================================================
 // uDWM animation / camera constants
 // ============================================================================
