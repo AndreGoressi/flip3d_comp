@@ -37,8 +37,12 @@ HRESULT Flip3DComp::CreateSelectionBorder(CardModel& card) {
     const RGB accent = AccentLight();
     const float cx = tw * 0.5f, cy = th * 0.5f;
     // Slightly separated from the window: dark inside, dark-blue body, bright outer rim.
-    const float outerHalfW = w*0.5f + 10.f, outerHalfH = h*0.5f + 10.f;
-    const float outerRadius = 16.0f;
+    const float outerHalfW = w*0.5f + 9.5f, outerHalfH = h*0.5f + 9.5f;
+    // Match the existing card clip curvature after expanding the outline.
+    // An outward offset of a rounded rectangle increases its corner radius
+    // by the same amount. Keep the radius in sync with the card clip.
+    const float borderOutset = outerHalfW - w * 0.5f;
+    const float outerRadius = kCardCornerRadiusPx + borderOutset;
     for (int y=0; y<th; ++y) for (int x=0; x<tw; ++x) {
         const float px = x+0.5f, py = y+0.5f;
         const float d = roundedDistance(px,py,cx,cy,outerHalfW,outerHalfH,outerRadius);
