@@ -33,8 +33,20 @@ int WINAPI wWinMain(
 
     if (dwErr != ERROR_SUCCESS)
     {
-        CoUninitialize();
-        return 1;
+        wchar_t message[128];
+    
+        swprintf_s(
+            message,
+            L"PrepareForUIAccess failed: %lu",
+            dwErr
+        );
+    
+        MessageBoxW(
+            nullptr,
+            message,
+            L"Flip3D UIAccess",
+            MB_OK | MB_ICONWARNING
+        );
     }
 
     Flip3DComp main;
