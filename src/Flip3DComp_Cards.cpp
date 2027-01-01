@@ -455,8 +455,12 @@ HRESULT Flip3DComp::CreateCardVisual(CardModel& card)
             thumbBase.Attach((IDCompositionVisual*)pv);
             if (SUCCEEDED(thumbBase.As(&card.m_visual)))
             {
+                // Explicitly antialias the actual DWM thumbnail, not only its parent.
+                // A private DWM visual may not inherit the parent's border mode.
                 container->SetBorderMode(DCOMPOSITION_BORDER_MODE_SOFT);
                 container->SetBitmapInterpolationMode(DCOMPOSITION_BITMAP_INTERPOLATION_MODE_LINEAR);
+                card.m_visual->SetBorderMode(DCOMPOSITION_BORDER_MODE_SOFT);
+                card.m_visual->SetBitmapInterpolationMode(DCOMPOSITION_BITMAP_INTERPOLATION_MODE_LINEAR);
                 container->AddVisual(card.m_visual.Get(), FALSE, nullptr);
             }
         }
@@ -482,7 +486,11 @@ HRESULT Flip3DComp::CreateCardVisual(CardModel& card)
         clip->SetBottomLeftRadiusY(radius);
         clip->SetBottomRightRadiusX(radius);
         clip->SetBottomRightRadiusY(radius);
-        if (card.m_visual) card.m_visual->SetClip(clip.Get());
+        if (card.m_visual)
+        {
+            card.m_visual->SetBorderMode(DCOMPOSITION_BORDER_MODE_SOFT);
+            card.m_visual->SetClip(clip.Get());
+        }
     }
     
     hr = container.As(&card.m_containerVisual);
