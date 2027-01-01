@@ -46,6 +46,79 @@ leave:
 
 } // namespace
 
+
+// Best-effort per-window corner detection. A DWM preference is NOT an actual
+// measured radius; explicit window regions take precedence when available.
+float DetectCardCornerRadius(HWND hwnd, int thumbnailWidth, int thumbnailHeight)
+{
+    if (!hwnd || hwnd == GetShellWindow() || IsZoomed(hwnd))
+        return 0.0f;
+
+    HRGN region = CreateRectRgn(0, 0, 0, 0);
+    if (region)
+    {
+        const int kind = GetWindowRgn(hwnd, region);
+        if (kind == SIMPLEREGION)
+        {
+            DeleteObject(region);
+            return 0.0f; // explicit rectangular window region
+        }
+        if (kind == COMPLEXREGION)
+        {
+            RECT bounds = {};
+            const int boxKind = GetRgnBox(region, &bounds);
+            const int width = bounds.right - bounds.left;
+            const int height = bounds.bottom - bounds.top;
+            if (boxKind != ERROR && width > 4 && height > 4)
+            {
+                const int midY = bounds.top + height / 2;
+                const bool fullMid = PtInRegion(region, bounds.left, midY)
+                                  && PtInRegion(region, bounds.right - 1, midY);
+                const bool topCenter = PtInRegion(region, bounds.left + width / 2, bounds.top);
+                const int limit = std::min({ width / 4, height / 4, 64 });
+                int leftInset = 0, rightInset = 0;
+                if (fullMid && topCenter && limit > 0)
+                {
+                    while (leftInset < limit &&
+                           !PtInRegion(region, bounds.left + leftInset, bounds.top))
+                        ++leftInset;
+                    while (rightInset < limit &&
+                           !PtInRegion(region, bounds.right - 1 - rightInset, bounds.top))
+                        ++rightInset;
+                }
+                DeleteObject(region);
+                // Only accept a roughly symmetric rounded top edge. Irregular
+                // custom regions fall back to the DWM policy heuristic below.
+                if (leftInset == 0 && rightInset == 0) return 0.0f;
+                if (leftInset > 0 && rightInset > 0 &&
+                    std::abs(leftInset - rightInset) <= 3 &&
+                    leftInset < limit && rightInset < limit)
+                {
+                    RECT wr = {};
+                    if (GetWindowRect(hwnd, &wr) && wr.right > wr.left)
+                    {
+                        const float scale = (float)thumbnailWidth / (float)(wr.right - wr.left);
+                        return std::clamp((leftInset + rightInset) * 0.5f * scale,
+                                          0.0f, 64.0f);
+                    }
+                }
+            }
+            else DeleteObject(region);
+        }
+        else if (kind != SIMPLEREGION)
+            DeleteObject(region);
+    }
+
+    DWM_WINDOW_CORNER_PREFERENCE preference = DWMWCP_DEFAULT;
+    if (SUCCEEDED(DwmGetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE,
+                                       &preference, sizeof(preference))))
+    {
+        if (preference == DWMWCP_DONOTROUND) return 0.0f;
+        if (preference == DWMWCP_ROUNDSMALL) return kCardCornerRadiusPx * 0.5f;
+    }
+    return kCardCornerRadiusPx; // fallback, not a measured radius
+}
+
 // ============================================================================
 // Flip3DComp::LoadThumbApi
 // ============================================================================
@@ -267,6 +340,7 @@ void Flip3DComp::UpdateCardGeometry(CardModel& c, float normMonW, float normMonH
     const float qualityScale = CardThumbnailQualityScale();
     c.m_srcWidth = std::max(1, (int)std::lround(thumbW * qualityScale));
     c.m_srcHeight = std::max(1, (int)std::lround(thumbH * qualityScale));
+    c.m_cornerRadius = DetectCardCornerRadius(h, c.m_srcWidth, c.m_srcHeight);
 
     // 2D flat: position from flatBounds; size from QueryThumbSize (restored pixels).
     // Exceptions: shell uses rcWork; iconic minimize uses taskbar tile dimensions.
@@ -483,7 +557,7 @@ HRESULT Flip3DComp::CreateCardVisual(CardModel& card)
     ComPtr<IDCompositionRectangleClip> clip;
     if (SUCCEEDED(m_dcompDevice->CreateRectangleClip(&clip)))
     {
-        const float radius = kCardCornerRadiusPx;
+        const float radius = card.m_cornerRadius;
         clip->SetLeft(0.f);
         clip->SetTop(0.f);
         clip->SetRight((float)card.m_srcWidth);

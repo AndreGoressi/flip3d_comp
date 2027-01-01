@@ -32,6 +32,7 @@ struct CardModel
 
     // ---- DirectComposition visuals ----
     ComPtr<IDCompositionVisual3> m_visual;          // thumbnail content visual (DWM)
+    float m_cornerRadius = kCardCornerRadiusPx; // per-window local thumbnail radius
     ComPtr<IDCompositionVisual3> m_contentVisual;   // clipped card content, border is a sibling
     ComPtr<IDCompositionVisual3> m_containerVisual; // baked Model×Camera + opacity
     ComPtr<IDCompositionVisual3> m_selectionBorderVisual;
