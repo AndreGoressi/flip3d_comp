@@ -678,7 +678,12 @@ void Flip3DComp::OnThumbnailSourceSizeChanged()
 
         const int queryW = (int)std::max(0L, querySize.cx);
         const int queryH = (int)std::max(0L, querySize.cy);
-        if (queryW == card.m_srcWidth && queryH == card.m_srcHeight)
+        // Compare the DWM source size with the same quality scaling used by
+        // UpdateCardGeometry, avoiding redundant thumbnail/border rebuilds.
+        const float qualityScale = CardThumbnailQualityScale();
+        const int scaledW = std::max(1, (int)std::lround(queryW * qualityScale));
+        const int scaledH = std::max(1, (int)std::lround(queryH * qualityScale));
+        if (scaledW == card.m_srcWidth && scaledH == card.m_srcHeight)
             continue;
 
         const bool selectedRestore = card.m_hwnd == m_selectedHwnd;

@@ -646,11 +646,12 @@ static bool IsSystemFlyout(HWND hwndForeground)
 // ============================================================================
 void Flip3DComp::Update(float dtSeconds)
 {
-    HWND hwndForeground = GetForegroundWindow();
-    bool isSystemFlyoutOpen = IsSystemFlyout(hwndForeground);
+    // Skip expensive flyout detection once the exit animation has started.
+    const bool exiting = IsExiting();
+    const bool isSystemFlyoutOpen = !exiting && IsSystemFlyout(GetForegroundWindow());
     //
     static bool s_lastWasSystemFlyoutOpen = false;
-    if (isSystemFlyoutOpen != s_lastWasSystemFlyoutOpen)
+    if (!exiting && isSystemFlyoutOpen != s_lastWasSystemFlyoutOpen)
     {
         s_lastWasSystemFlyoutOpen = isSystemFlyoutOpen;
         if (isSystemFlyoutOpen)
@@ -662,12 +663,12 @@ void Flip3DComp::Update(float dtSeconds)
             SetWindowPos(m_hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
         }
     }
-    else if (!isSystemFlyoutOpen)
+    else if (!exiting && !isSystemFlyoutOpen)
     {
         SetWindowPos(m_hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     }
     
-    if (m_thumbnailsDirty)
+    if (!exiting && m_thumbnailsDirty)
         OnThumbnailSourceSizeChanged();
 
     if (GetAsyncKeyState(VK_SHIFT) & 0x8000)
@@ -687,7 +688,8 @@ void Flip3DComp::Update(float dtSeconds)
     const float enterProgress = EnterProgress();
     UpdateVisualSlots(enterProgress);
     //
-    RefreshDesktopGroupThumbnailsIfStale();
+    if (!exiting)
+        RefreshDesktopGroupThumbnailsIfStale();
     
     TickSmoothScroll(dtSeconds);
 
