@@ -435,6 +435,20 @@ HRESULT Flip3DComp::CreateCardVisual(CardModel& card)
     // Create container visual for the card
     ComPtr<IDCompositionVisual2> container;
     HRESULT hr = m_dcompDevice->CreateVisual(&container);
+    if (FAILED(hr)) return hr;
+    // Restore the original card-level rounded clipping on a dedicated content
+    // subtree. The selection border stays OUTSIDE this clipped subtree.
+    ComPtr<IDCompositionVisual2> content;
+    hr = m_dcompDevice->CreateVisual(&content);
+    if (FAILED(hr)) return hr;
+    content->SetBorderMode(DCOMPOSITION_BORDER_MODE_SOFT);
+    content->SetBitmapInterpolationMode(DCOMPOSITION_BITMAP_INTERPOLATION_MODE_LINEAR);
+    container->SetBorderMode(DCOMPOSITION_BORDER_MODE_SOFT);
+    container->SetBitmapInterpolationMode(DCOMPOSITION_BITMAP_INTERPOLATION_MODE_LINEAR);
+    hr = container->AddVisual(content.Get(), FALSE, nullptr);
+    if (FAILED(hr)) return hr;
+    hr = content.As(&card.m_contentVisual);
+    if (FAILED(hr)) return hr;
     // 1. Render the primary source (either the single window or the desktop background)
     HWND primarySourceHwnd = card.m_isGroup ? nullptr : card.m_hwnd;
     if (primarySourceHwnd)
@@ -455,13 +469,9 @@ HRESULT Flip3DComp::CreateCardVisual(CardModel& card)
             thumbBase.Attach((IDCompositionVisual*)pv);
             if (SUCCEEDED(thumbBase.As(&card.m_visual)))
             {
-                // Explicitly antialias the actual DWM thumbnail, not only its parent.
-                // A private DWM visual may not inherit the parent's border mode.
                 container->SetBorderMode(DCOMPOSITION_BORDER_MODE_SOFT);
                 container->SetBitmapInterpolationMode(DCOMPOSITION_BITMAP_INTERPOLATION_MODE_LINEAR);
-                card.m_visual->SetBorderMode(DCOMPOSITION_BORDER_MODE_SOFT);
-                card.m_visual->SetBitmapInterpolationMode(DCOMPOSITION_BITMAP_INTERPOLATION_MODE_LINEAR);
-                container->AddVisual(card.m_visual.Get(), FALSE, nullptr);
+                content->AddVisual(card.m_visual.Get(), FALSE, nullptr);
             }
         }
     }
@@ -486,11 +496,7 @@ HRESULT Flip3DComp::CreateCardVisual(CardModel& card)
         clip->SetBottomLeftRadiusY(radius);
         clip->SetBottomRightRadiusX(radius);
         clip->SetBottomRightRadiusY(radius);
-        if (card.m_visual)
-        {
-            card.m_visual->SetBorderMode(DCOMPOSITION_BORDER_MODE_SOFT);
-            card.m_visual->SetClip(clip.Get());
-        }
+        content->SetClip(clip.Get());
     }
     
     hr = container.As(&card.m_containerVisual);
@@ -547,6 +553,7 @@ void Flip3DComp::RemoveCardAt(size_t index)
     }
 
     card.m_visual.Reset();
+    card.m_contentVisual.Reset();
     card.m_selectionBorderVisual.Reset();
     card.m_selectionBorderTexture.Reset();
     card.m_containerVisual.Reset();
@@ -650,7 +657,7 @@ void Flip3DComp::RebuildDesktopGroupThumbnails(CardModel& card)
     for (auto& sub : card.m_groupSubVisuals)
     {
         if (sub)
-            card.m_containerVisual->RemoveVisual(sub.Get());
+            card.m_contentVisual->RemoveVisual(sub.Get());
     }
     card.m_groupSubVisuals.clear();
 
@@ -733,7 +740,7 @@ void Flip3DComp::RebuildDesktopGroupThumbnails(CardModel& card)
                     subVisual->SetOffsetX((float)relX);
                     subVisual->SetOffsetY((float)relY);
 
-                    card.m_containerVisual->AddVisual(subVisual.Get(), FALSE, nullptr);
+                    card.m_contentVisual->AddVisual(subVisual.Get(), FALSE, nullptr);
                     card.m_groupSubThumbs.push_back(subThumb);
                     card.m_groupSubVisuals.push_back(subVisual);
                 }

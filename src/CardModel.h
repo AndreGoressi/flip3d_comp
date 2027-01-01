@@ -32,6 +32,7 @@ struct CardModel
 
     // ---- DirectComposition visuals ----
     ComPtr<IDCompositionVisual3> m_visual;          // thumbnail content visual (DWM)
+    ComPtr<IDCompositionVisual3> m_contentVisual;   // clipped card content, border is a sibling
     ComPtr<IDCompositionVisual3> m_containerVisual; // baked Model×Camera + opacity
     ComPtr<IDCompositionVisual3> m_selectionBorderVisual;
     ComPtr<ID3D11Texture2D> m_selectionBorderTexture;
